@@ -85,6 +85,47 @@ def generate_session_code(index: int) -> str:
     return f"BRW-{index:02d}-{token}"
 
 
+MIN_PASSWORD_LENGTH = 12
+_COMMON_WEAK_PASSWORDS = {
+    "password",
+    "password123",
+    "password123!",
+    "password1234!",
+    "p@ssword1234",
+    "admin123456!",
+    "qwerty12345!",
+    "welcome1234!",
+    "letmein1234!",
+    "changeme123!",
+    "123456789012",
+    "instareachdemo!2026",
+    "instareach123!",
+}
+
+
+def validate_strong_password(password: str, email: Optional[str] = None) -> str:
+    """Enforce strong, unique operator passwords (InstaReach X accounts only)."""
+    if not password or len(password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters long.")
+    if len(password) > 128:
+        raise ValueError("Password must not exceed 128 characters.")
+    if password.lower().strip() in _COMMON_WEAK_PASSWORDS:
+        raise ValueError("This password is too common or previously used as a default. Choose a unique password.")
+    if not re.search(r"[A-Z]", password):
+        raise ValueError("Password must contain at least one uppercase letter.")
+    if not re.search(r"[a-z]", password):
+        raise ValueError("Password must contain at least one lowercase letter.")
+    if not re.search(r"\d", password):
+        raise ValueError("Password must contain at least one number.")
+    if not re.search(r"[^A-Za-z0-9\s]", password):
+        raise ValueError("Password must contain at least one special character.")
+    if email and "@" in email:
+        local_part = email.split("@", 1)[0].strip().lower()
+        if len(local_part) >= 3 and local_part in password.lower():
+            raise ValueError("Password must not contain your email username.")
+    return password
+
+
 def hash_password(password: str) -> str:
     """Hash an InstaReach X application password (never used for Instagram credentials)."""
     salt = bcrypt.gensalt(rounds=12)
@@ -116,7 +157,12 @@ def create_access_token(user_id: str, email: str, role: str) -> str:
 
 def decode_access_token(token: str) -> Optional[dict]:
     try:
-        return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        return jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+            options={"require": ["sub", "exp", "iat"]},
+        )
     except jwt.PyJWTError:
         return None
 

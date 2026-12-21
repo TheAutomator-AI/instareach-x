@@ -88,13 +88,13 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
     )
 
 
-# CORS
+# CORS (strictly explicit origins — no wildcard with credentials)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
+    allow_headers=["Authorization", "Content-Type", "X-API-Key"],
 )
 
 
@@ -183,7 +183,11 @@ async def register(request: Request, payload: RegisterRequest):
 @limiter.limit("15/minute")
 async def login(request: Request, payload: LoginRequest):
     user = db.get_user_by_email(payload.email)
-    if not user or not verify_password(payload.password, user["password_hash"]):
+    if (
+        not user
+        or not user.get("is_active", True)
+        or not verify_password(payload.password, user["password_hash"])
+    ):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     token = create_access_token(user["id"], user["email"], user["role"])
     return AuthResponse(
@@ -201,8 +205,8 @@ async def login(request: Request, payload: LoginRequest):
 @app.get("/api/auth/me", response_model=UserResponse, tags=["Auth"])
 async def me(current_user: dict = Depends(require_user)):
     user = db.get_user_by_email(current_user["email"])
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found.")
+    if not user or not user.get("is_active", True):
+        raise HTTPException(status_code=401, detail="Account not found or inactive.")
     return UserResponse(
         id=user["id"],
         email=user["email"],

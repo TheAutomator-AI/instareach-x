@@ -18,9 +18,9 @@ export default function SettingsPage() {
 
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("demo@instareachx.io");
+  const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
-  const [password, setPassword] = useState("InstaReachDemo!2026");
+  const [password, setPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -147,8 +147,10 @@ export default function SettingsPage() {
                 <input
                   required
                   type="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  placeholder="operator@yourdomain.com"
                   className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400/60"
                 />
               </div>
@@ -160,13 +162,20 @@ export default function SettingsPage() {
                 <input
                   required
                   type="password"
+                  autoComplete={authMode === "login" ? "current-password" : "new-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  placeholder={
+                    authMode === "register"
+                      ? "Min 12 chars, upper/lower/number/symbol"
+                      : "Enter your workspace password"
+                  }
                   className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400/60"
                 />
-                {authMode === "login" && (
+                {authMode === "register" && (
                   <p className="mt-1.5 text-[11px] text-slate-500">
-                    Local demo account pre-filled for testing.
+                    Use a unique password (12+ characters with uppercase, lowercase, number, and
+                    special character).
                   </p>
                 )}
               </div>

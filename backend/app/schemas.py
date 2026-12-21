@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from .config import settings
-from .security import validate_instagram_reel_url
+from .security import validate_instagram_reel_url, validate_strong_password
 
 CampaignStatus = Literal["queued", "running", "completed", "cancelled", "failed"]
 
@@ -15,7 +15,12 @@ CampaignStatus = Literal["queued", "running", "completed", "cancelled", "failed"
 class RegisterRequest(BaseModel):
     email: EmailStr
     full_name: str = Field(..., min_length=2, max_length=100)
-    password: str = Field(..., min_length=8, max_length=128)
+    password: str = Field(..., min_length=12, max_length=128)
+
+    @model_validator(mode="after")
+    def check_strong_password(self) -> "RegisterRequest":
+        validate_strong_password(self.password, str(self.email))
+        return self
 
 
 class LoginRequest(BaseModel):

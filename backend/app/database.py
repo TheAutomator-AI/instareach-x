@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .config import settings
-from .security import generate_campaign_code, hash_password
+from .security import generate_campaign_code, hash_password, validate_strong_password
 
 logger = logging.getLogger(__name__)
 
@@ -186,30 +186,39 @@ class Database:
         with self._lock:
             conn = self._get_conn()
             try:
-                # Ensure demo operator user exists (InstaReach X app account only)
-                existing_user = conn.execute(
-                    "SELECT id FROM users WHERE email = ?", ("demo@instareachx.io",)
-                ).fetchone()
-                if existing_user:
-                    demo_user_id = existing_user["id"]
-                else:
-                    demo_user_id = str(uuid.uuid4())
-                    now = utc_now_iso()
-                    conn.execute(
-                        """
-                        INSERT INTO users (id, email, full_name, password_hash, role, is_active, created_at, updated_at)
-                        VALUES (?, ?, ?, ?, 'operator', 1, ?, ?)
-                        """,
-                        (
-                            demo_user_id,
-                            "demo@instareachx.io",
-                            "Alex Rivera",
-                            hash_password("InstaReachDemo!2026"),
-                            now,
-                            now,
-                        ),
+                # Never seed a default/hardcoded operator password.
+                # Bootstrap an initial operator only when explicitly configured via env vars.
+                bootstrap_user_id: Optional[str] = None
+                if settings.initial_admin_email and settings.initial_admin_password:
+                    validate_strong_password(
+                        settings.initial_admin_password,
+                        settings.initial_admin_email,
                     )
+                    existing_user = conn.execute(
+                        "SELECT id FROM users WHERE email = ?",
+                        (settings.initial_admin_email.lower(),),
+                    ).fetchone()
+                    if existing_user:
+                        bootstrap_user_id = existing_user["id"]
+                    else:
+                        bootstrap_user_id = str(uuid.uuid4())
+                        now = utc_now_iso()
+                        conn.execute(
+                            """
+                            INSERT INTO users (id, email, full_name, password_hash, role, is_active, created_at, updated_at)
+                            VALUES (?, ?, ?, ?, 'admin', 1, ?, ?)
+                            """,
+                            (
+                                bootstrap_user_id,
+                                settings.initial_admin_email.lower(),
+                                "Workspace Admin",
+                                hash_password(settings.initial_admin_password),
+                                now,
+                                now,
+                            ),
+                        )
 
+                demo_user_id = bootstrap_user_id
                 count = conn.execute("SELECT COUNT(*) FROM campaigns").fetchone()[0]
                 if count == 0:
                     now_dt = datetime.now(timezone.utc)

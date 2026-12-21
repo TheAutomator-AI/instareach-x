@@ -13,6 +13,47 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 
+MIN_JWT_SECRET_LENGTH = 32
+_FORBIDDEN_JWT_SECRETS = {
+    "replace-with-a-long-random-secret",
+    "dev-change-this-secret-in-production-irx-2026",
+    "changeme",
+    "change-me",
+    "secret",
+    "your-secret-key",
+    "jwt-secret",
+}
+
+
+def load_required_jwt_secret() -> str:
+    """Require a strong, non-placeholder JWT_SECRET from the environment."""
+    secret = os.getenv("JWT_SECRET", "").strip()
+    if not secret:
+        raise RuntimeError(
+            "JWT_SECRET environment variable is required. "
+            "Generate one with: python3 -c \"import secrets; print(secrets.token_urlsafe(48))\""
+        )
+    if secret.lower() in _FORBIDDEN_JWT_SECRETS or len(secret) < MIN_JWT_SECRET_LENGTH:
+        raise RuntimeError(
+            f"JWT_SECRET must be a unique random value of at least {MIN_JWT_SECRET_LENGTH} characters "
+            "and must not use a placeholder or default value."
+        )
+    return secret
+
+
+def load_allowed_origins() -> List[str]:
+    """Parse and validate CORS allowed origins (no wildcard allowed with credentials)."""
+    raw = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+    origins = [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
+    if not origins:
+        raise RuntimeError("ALLOWED_ORIGINS must specify at least one allowed origin.")
+    if "*" in origins:
+        raise RuntimeError(
+            "ALLOWED_ORIGINS cannot contain '*' when credentialed CORS requests are enabled."
+        )
+    return origins
+
+
 @dataclass(frozen=True)
 class Settings:
     app_name: str = "InstaReach X API"
@@ -25,23 +66,18 @@ class Settings:
     public_base_url: str = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:8000")
 
     # CORS
-    allowed_origins: List[str] = field(
-        default_factory=lambda: [
-            origin.strip()
-            for origin in os.getenv(
-                "ALLOWED_ORIGINS",
-                "http://localhost:3000,http://127.0.0.1:3000",
-            ).split(",")
-            if origin.strip()
-        ]
-    )
+    allowed_origins: List[str] = field(default_factory=load_allowed_origins)
 
-    # Security
-    jwt_secret: str = os.getenv("JWT_SECRET", "dev-change-this-secret-in-production-irx-2026")
+    # Security (mandatory JWT_SECRET — no fallback default)
+    jwt_secret: str = field(default_factory=load_required_jwt_secret)
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = int(os.getenv("JWT_EXPIRE_MINUTES", "1440"))
     api_key: str = os.getenv("INSTAREACH_API_KEY", "")
     require_api_key: bool = os.getenv("REQUIRE_API_KEY", "false").lower() == "true"
+
+    # Optional one-time operator bootstrap (never hardcoded)
+    initial_admin_email: str = os.getenv("INITIAL_ADMIN_EMAIL", "").strip()
+    initial_admin_password: str = os.getenv("INITIAL_ADMIN_PASSWORD", "")
 
     # Rate Limiting
     rate_limit_default: str = os.getenv("RATE_LIMIT_DEFAULT", "120/minute")
@@ -49,6 +85,7 @@ class Settings:
     rate_limit_browser: str = os.getenv("RATE_LIMIT_BROWSER", "15/minute")
 
     # Database: Supabase PostgreSQL (preferred when configured) or local SQLite fallback
+    # SUPABASE_SERVICE_ROLE_KEY is strictly backend-only and must never be sent to clients.
     supabase_url: str = os.getenv("SUPABASE_URL", "")
     supabase_service_role_key: str = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
     database_url: str = os.getenv("DATABASE_URL", "")

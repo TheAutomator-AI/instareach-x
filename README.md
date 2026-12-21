@@ -69,6 +69,8 @@ instareach-x/
 ```bash
 cd backend
 cp .env.example .env
+# Generate and set mandatory JWT_SECRET (min 32 chars):
+# python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 python3 -m pip install -r requirements.txt
 playwright install chromium   # skip if Google Chrome / Chromium is already installed
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
@@ -79,7 +81,7 @@ Verify:
 - Health Check: http://127.0.0.1:8000/api/health
 - Local Sandbox Test Page: http://127.0.0.1:8000/test-lab/reel-player
 
-> **Zero-Config Local Database:** When `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are left blank, the backend automatically initializes `backend/data/instareach.db` (SQLite) with the exact same 4-table schema and demo operator account (`demo@instareachx.io` / `InstaReachDemo!2026`).
+> **Zero-Config Local Database:** When `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are left blank, the backend automatically initializes `backend/data/instareach.db` (SQLite) with the exact same 4-table schema. No default user or password is seeded — register an operator via the Settings page or `/api/auth/register` with a strong unique password (12+ chars, upper/lower/number/special), or optionally set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` in `.env`.
 
 ### 2. Frontend (Next.js)
 
