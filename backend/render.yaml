@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: instareach-x-api
+    runtime: docker
+    plan: starter
+    rootDir: backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: INSTAREACH_API_KEY
+        generateValue: true
+      - key: REQUIRE_API_KEY
+        value: "false"
+      - key: BROWSER_HEADLESS
+        value: "true"
